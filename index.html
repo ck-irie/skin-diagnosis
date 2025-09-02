@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>肌タイプ診断</title>
+  <style>
+    :root { --bg:#fff; --txt:#222; --accent:#f06; --muted:#666; }
+
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif; background:var(--bg); color:var(--txt); margin:0; }
+    .wrap { max-width:720px; margin:0 auto; padding:28px 18px 48px; }
+    h1 { font-size:1.6rem; line-height:1.3; margin:0 0 10px; text-align:center; }
+    p.lead { color:var(--muted); margin:0 0 22px; text-align:center; }
+    .card { background:#fafafa; border:1px solid #eee; border-radius:14px; padding:18px; margin:14px 0; }
+    
+    /* 質問文中央寄せ */
+    .question { margin:14px 0; }
+    .question p { margin:0 0 10px; font-weight:600; text-align:center; }
+    
+    /* ボタン中央寄せ */
+    .btns { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+    button { border:1px solid #ddd; background:#fff; padding:10px 14px; border-radius:999px; cursor:pointer; }
+    button:hover { border-color:#bbb; }
+
+    .hidden { display:none; }
+
+    /* 結果表示 */
+    .result { padding:22px; border:2px dashed #eee; border-radius:12px; background:#fff; }
+    .result h2 { margin:0 0 8px; font-size:1.3rem; text-align:center; }
+    .result p strong { font-size:1.2rem; display:block; text-align:center; margin-bottom:10px; }
+    .common-advice { text-align:center; font-size:1.1rem; font-weight:bold; margin:20px 0; }
+
+    /* アドバイス文（中央＋太字＋色付き） */
+    .advice-text {
+      text-align:center;
+      font-size:1.05rem;
+      font-weight:bold;
+      color:#007BFF;   /* ブルー。ピンクなら #e91e63 */
+      margin:15px 0;
+      line-height:1.6;
+    }
+
+    /* CTAボタン */
+    .cta { display:flex; justify-content:center; margin-top:20px; }
+    .cta a {
+      text-decoration:none;
+      background:#06c755;   /* LINEカラー */
+      color:#fff;
+      padding:14px 24px;
+      border-radius:8px;
+      font-size:1.1rem;
+      font-weight:bold;
+      text-align:center;
+      display:inline-block;
+      min-width:260px;
+      transition:background 0.3s;
+    }
+    .cta a:hover { background:#05a548; }
+
+    /* ▼ スマホ時だけ幅いっぱいにする */
+    @media screen and (max-width: 480px) {
+      .cta a {
+        width:100%;
+        min-width:unset;
+        box-sizing:border-box;
+      }
+    }
+
+    .restart { margin-top:18px; text-align:center; }
+    .restart button { background:#fff; border:1px solid #ddd; padding:10px 18px; border-radius:8px; cursor:pointer; }
+    .restart button:hover { background:#f7f7f7; }
+    small.note { color:var(--muted); display:block; text-align:center; margin-top:20px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- タイトル画像 -->
+    <h1>
+      <img src="title-image.jpg" alt="30秒でわかる！肌タイプ診断" style="max-width:100%; height:auto;">
+    </h1>
+
+    <p class="lead">質問に答えるだけで、あなたの肌タイプを診断✨</p>
+
+    <!-- 質問部分 -->
+    <div id="quiz" class="card">
+      <div class="question" data-weight="2">
+        <p>Q1. 洗顔後、肌がつっぱりやすい</p>
+        <div class="btns">
+          <button onclick="choose(1)">はい</button>
+          <button onclick="choose(0)">いいえ</button>
+        </div>
+      </div>
+      <div class="question hidden" data-weight="2">
+        <p>Q2. 昼頃にTゾーンがテカりやすい</p>
+        <div class="btns">
+          <button onclick="choose(1)">はい</button>
+          <button onclick="choose(0)">いいえ</button>
+        </div>
+      </div>
+      <div class="question hidden" data-weight="3">
+        <p>Q3. 刺激や季節の変化で赤み・ヒリつきが出やすい</p>
+        <div class="btns">
+          <button onclick="choose(1)">はい</button>
+          <button onclick="choose(0)">いいえ</button>
+        </div>
+      </div>
+      <div class="question hidden" data-weight="3">
+        <p>Q4. 頬は乾燥気味だがTゾーンはテカる（部位差がある）</p>
+        <div class="btns">
+          <button onclick="choose(1)">はい</button>
+          <button onclick="choose(0)">いいえ</button>
+        </div>
+      </div>
+      <div class="question hidden" data-weight="2">
+        <p>Q5. 毛穴づまり・黒ずみが気になる</p>
+        <div class="btns">
+          <button onclick="choose(1)">はい</button>
+          <button onclick="choose(0)">いいえ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 結果表示 -->
+    <div id="result" class="result hidden"></div>
+
+    <!-- もう一度診断 -->
+    <div class="restart hidden" id="restart">
+      <button onclick="location.reload()">もう一度診断する</button>
+    </div>
+
+    <small class="note">※これはデモ版です。結果表示やボタンのリンクは自由に編集できます。</small>
+  </div>
+
+  <script>
+    let score = 0;
+    let step = 0;
+    const $questions = document.querySelectorAll('.question');
+    const $result = document.getElementById('result');
+    const $restart = document.getElementById('restart');
+
+    function choose(yesOrNo) {
+      const q = $questions[step];
+      const weight = parseInt(q.dataset.weight, 10) || 0;
+      if (yesOrNo === 1) score += weight;
+      q.classList.add('hidden');
+      step++;
+      if (step < $questions.length) {
+        $questions[step].classList.remove('hidden');
+      } else {
+        showResult();
+      }
+    }
+
+    function showResult() {
+      let type = "";
+      let advice = "";
+      let img = "";
+      let commonAdvice = "部位別ケアが鍵🔑Tゾーンは皮脂ケア、Uゾーンは保湿を意識！";
+
+      if (score <= 2) {
+        type = "乾燥肌";
+        advice = "保湿命！低刺激の洗顔→導入美容液→保湿クリームで水分・油分を補いましょう✨";
+        img = "dry.jpg";
+      } else if (score <= 5) {
+        type = "普通〜混合肌";
+        advice = "肌バランスが変わりやすいタイプ。季節や環境によってケアを調整しましょう✨";
+        img = "mixed.jpg";
+      } else if (score <= 7) {
+        type = "脂性肌";
+        advice = "実は…過度な洗顔はNG！水分補給＋軽い油分でバランスを整えましょう✨";
+        img = "oily.jpg";
+      } else {
+        type = "敏感肌";
+        advice = "刺激の強い化粧水は控えめに。敏感肌さんにおすすめ施術は…↓";
+        img = "sensitive.jpg";
+      }
+
+      $result.innerHTML = `
+        <h2>あなたの肌タイプは・・・</h2>
+        <p><strong>${type}</strong></p>
+        <img src="${img}" alt="${type}の参考画像" style="max-width:100%; border-radius:12px; margin:12px 0;">
+
+        <p class="common-advice">${commonAdvice}</p>
+        <p class="advice-text">${advice}</p>
+
+        <div class="cta">
+          <a href="https://lin.ee/Rq6bEMr" target="_blank" rel="noopener">
+            LINE登録で気軽に相談＆予約
+          </a>
+        </div>
+      `;
+
+      $result.classList.remove('hidden');
+      $restart.classList.remove('hidden');
+      scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    }
+  </script>
+</body>
+</html>
